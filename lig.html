@@ -32,8 +32,6 @@
         .btn-outline { background: transparent; border: 2px solid #FFD700; color: #FFD700; }
         .btn-blue { background: transparent; border: 2px solid #3b82f6; color: #3b82f6; }
         .btn-sm { padding: 4px 8px; font-size: 9px; }
-        .btn-danger { background: #dc2626; color: #fff; border: none; }
-        .btn-danger:hover { background: #b91c1c; }
         .card { background: #2a2a2a; border-radius: 10px; padding: 10px; border: 1px solid #333; margin-bottom: 6px; }
         .card-title { font-size: 11px; color: #FFD700; margin-bottom: 5px; font-weight: bold; text-transform: uppercase; }
         .section-title { color: #FFD700; margin: 10px 0 6px 0; padding-bottom: 5px; border-bottom: 2px solid #FFD700; font-weight: 600; font-size: 13px; }
@@ -68,7 +66,6 @@
 <div class="app-header">
     <div><h1>🏍️ Ligeirinho's</h1></div>
     <div style="display:flex; gap:6px; align-items:center;">
-        <button class="btn btn-danger btn-sm" onclick="limparDadosAntigos()" style="background:#dc2626;color:#fff;border:none;padding:4px 8px;font-size:8px;border-radius:12px;">🗑️ Limpar >60d</button>
         <div class="sync-status" id="sync-status"><span>☁️</span> Online</div>
     </div>
 </div>
@@ -150,9 +147,9 @@ function gerarAlertasInatividade(tipo, nivel1, nivel2, nivel3) {
     const campo = tipo === 'entregador' ? 'entregador' : 'restaurante';
     lista.forEach(nome => {
         if (nome.includes('Outros')) return;
-        if (inativos.includes(nome)) return; // <-- ignorar inativos
+        if (inativos.includes(nome)) return;
         const registros = logE.filter(e => e[campo] === nome);
-        if (registros.length === 0) return; // nunca entregou
+        if (registros.length === 0) return;
         registros.sort((a,b) => a.data.localeCompare(b.data));
         const ultimo = registros[registros.length-1];
         const ultimaData = new Date(ultimo.data + 'T00:00:00');
@@ -169,12 +166,16 @@ function gerarAlertasInatividade(tipo, nivel1, nivel2, nivel3) {
     return alertas;
 }
 
-// ============ PROCESSADOR ============
+// ============ SIMILARIDADE COM SCORE ============
 function similaridade(nome1, nome2) {
     const n1 = nome1.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
     const n2 = nome2.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
-    if(n1 === n2) return true;
-    if(n1.includes(n2) || n2.includes(n1)) return true;
+    if (n1 === n2) return 1;
+    if (n1.includes(n2) || n2.includes(n1)) {
+        const maxLen = Math.max(n1.length, n2.length);
+        const minLen = Math.min(n1.length, n2.length);
+        return 0.7 + (minLen / maxLen) * 0.3;
+    }
     const dist = (a,b) => {
         if(a.length===0) return b.length;
         if(b.length===0) return a.length;
@@ -190,9 +191,12 @@ function similaridade(nome1, nome2) {
         return m[b.length][a.length];
     };
     const maxLen = Math.max(n1.length, n2.length);
-    return (dist(n1,n2) / maxLen) <= 0.2;
+    if (maxLen === 0) return 0;
+    const distancia = dist(n1, n2);
+    return 1 - (distancia / maxLen);
 }
 
+// ============ PROCESSADOR MELHORADO ============
 function processar() {
     const texto = document.getElementById('msg-wp').value.trim();
     if(!texto) return;
@@ -215,22 +219,58 @@ function processar() {
         const msg = m[3].trim().toLowerCase();
         const ehLike = palavrasLike.some(pal => msg.includes(pal));
         if(ehLike && ultR){
+            let matches = todosE.map(e => {
+                const score = similaridade(nome, e);
+                return { nome: e, score };
+            }).filter(m => m.score > 0.5);
+            matches.sort((a,b) => b.score - a.score);
             let entregadorEncontrado = null;
-            for(let e of todosE){
-                if(similaridade(nome, e)){ entregadorEncontrado = e; break; }
+            if (matches.length > 0) {
+                const maxScore = matches[0].score;
+                const topMatches = matches.filter(m => m.score === maxScore);
+                if (topMatches.length === 1) {
+                    entregadorEncontrado = topMatches[0].nome;
+                } else {
+                    const opcoes = topMatches.map((m,i) => `${i+1} - ${m.nome}`).join('\n');
+                    const resposta = prompt(`Vários entregadores com nome parecido ("${nome}"):\n${opcoes}\n\nDigite o número do correto:`);
+                    const escolha = parseInt(resposta);
+                    if (escolha >= 1 && escolha <= topMatches.length) {
+                        entregadorEncontrado = topMatches[escolha-1].nome;
+                    } else {
+                        ignoradas.push(`Linha ${idx+1}: escolha inválida para "${nome}"`);
+                    }
+                }
             }
-            if(entregadorEncontrado && !ja.includes(entregadorEncontrado)){
+            if (entregadorEncontrado && !ja.includes(entregadorEncontrado)) {
                 _proc.push({h:ultH, r:ultR, e:entregadorEncontrado, data:ultD});
                 ja.push(entregadorEncontrado);
-            } else if(!entregadorEncontrado) {
+            } else if (!entregadorEncontrado) {
                 ignoradas.push(`Linha ${idx+1}: entregador "${nome}" não encontrado.`);
             }
         } else if(!ehLike){
+            let matches = todosR.map(r => {
+                const score = similaridade(nome, r);
+                return { nome: r, score };
+            }).filter(m => m.score > 0.5);
+            matches.sort((a,b) => b.score - a.score);
             let estabelecimentoEncontrado = null;
-            for(let r of todosR){
-                if(similaridade(nome, r)){ estabelecimentoEncontrado = r; break; }
+            if (matches.length > 0) {
+                const maxScore = matches[0].score;
+                const topMatches = matches.filter(m => m.score === maxScore);
+                if (topMatches.length === 1) {
+                    estabelecimentoEncontrado = topMatches[0].nome;
+                } else {
+                    const opcoes = topMatches.map((m,i) => `${i+1} - ${m.nome}`).join('\n');
+                    const resposta = prompt(`Vários estabelecimentos com nome parecido ("${nome}"):\n${opcoes}\n\nDigite o número do correto:`);
+                    const escolha = parseInt(resposta);
+                    if (escolha >= 1 && escolha <= topMatches.length) {
+                        estabelecimentoEncontrado = topMatches[escolha-1].nome;
+                    } else {
+                        ignoradas.push(`Linha ${idx+1}: escolha inválida para "${nome}"`);
+                    }
+                }
             }
-            if(estabelecimentoEncontrado){
+            if (estabelecimentoEncontrado) {
                 ultR = estabelecimentoEncontrado;
                 ultH = horaMsg;
                 ultD = dataMsg;
@@ -256,7 +296,6 @@ async function salvarProc(){
         const dia = String(partesData[0]).padStart(2,'0');
         const mes = String(partesData[1]).padStart(2,'0');
         const dataStr = `${anoAtual}-${mes}-${dia}`;
-        const idx = horaToIdx(e.h);
         logE.push({data:dataStr, hora:e.h, restaurante:e.r, entregador:e.e});
     });
     await fbSave('log_entregas','dados',{dados:logE, ts:Date.now()});
@@ -366,7 +405,7 @@ function renderDashEntr(){
         html += `<tr><td><strong>${h}</strong></td><td><span style="color:${tc};font-weight:600;">${tn}</span></td><td>${ph[i]||'-'}</td><td>${media}</td></tr>`;
     });
     html += `</tbody></table></div>`;
-    // Frequência mensal – SOMENTE ATIVOS
+    // Frequência mensal – apenas ativos
     html += `<div class="section-title">📅 Frequência Mensal</div><div class="table-wrap"><table><thead><tr><th class="sticky-col">Entregador</th>`;
     const hoje = new Date();
     for(let i=29;i>=0;i--){
@@ -486,22 +525,6 @@ function mudarDiaLog(d){dataLog.setDate(dataLog.getDate()+d);document.getElement
 async function renderLog(modo){ window._logModo=modo; document.getElementById('log-data').value=fmt(dataLog); const di=fmt(dataLog); let log=logE.filter(e=>e.data===di); if(!log.length){document.getElementById('log-conteudo').innerHTML='<div class="empty-state">📭 Nenhum registro neste dia</div>';return;} if(modo==='detalhado'){log.sort((a,b)=>b.hora.localeCompare(a.hora)); let html='<div class="table-wrap"><table><thead><tr><th>#</th><th>Hora</th><th>Estabelecimento</th><th>Entreg.</th><th></th></tr></thead><tbody>'; log.forEach((e,i)=>{const idx=logE.findIndex(x=>x.data===e.data&&x.hora===e.hora&&x.restaurante===e.restaurante&&x.entregador===e.entregador); html+=`<tr><td>${i+1}</td><td>${e.hora}</td><td>${e.restaurante}</td><td><strong>${e.entregador}</strong></td><td><span onclick="remLog(${idx})" style="color:#dc2626;cursor:pointer;z-index:5;position:relative;">✖️</span></td></tr>`;}); html+='</tbody></table></div>'; document.getElementById('log-conteudo').innerHTML=html;} else if(modo==='entregador'){const ent=[...new Set(log.map(e=>e.entregador))].sort(); const rest=[...new Set(log.map(e=>e.restaurante))].sort(); let html='<div class="table-wrap"><table><thead><tr><th>Entregador</th>'; rest.forEach(r=>html+=`<th>${r.substring(0,10)}</th>`); html+='<th>Tot</th></tr></thead><tbody>'; ent.forEach(e=>{html+=`<tr><td><strong>${e}</strong></td>`; let t=0; rest.forEach(r=>{const v=log.filter(x=>x.entregador===e&&x.restaurante===r).length; t+=v; html+=`<td class="${v>0?'cell-highlight':''}">${v||'-'}</td>`;}); html+=`<td class="total-col">${t}</td></tr>`;}); html+='</tbody></table></div>'; document.getElementById('log-conteudo').innerHTML=html;} else if(modo==='estabelecimento'){const ent=[...new Set(log.map(e=>e.entregador))].sort(); const rest=[...new Set(log.map(e=>e.restaurante))].sort(); let html='<div class="table-wrap"><table><thead><tr><th>Estabelecimento</th>'; ent.forEach(e=>html+=`<th>${e.substring(0,10)}</th>`); html+='<th>Tot</th></tr></thead><tbody>'; rest.forEach(r=>{html+=`<tr><td><strong>${r.substring(0,18)}</strong></td>`; let t=0; ent.forEach(e=>{const v=log.filter(x=>x.restaurante===r&&x.entregador===e).length; t+=v; html+=`<td class="${v>0?'cell-highlight':''}">${v||'-'}</td>`;}); html+=`<td class="total-col">${t}</td></tr>`;}); html+='</tbody></table></div>'; document.getElementById('log-conteudo').innerHTML=html;} }
 async function remLog(idx){ if(!confirm('Remover registro?'))return; logE.splice(idx,1); await fbSave('log_entregas','dados',{dados:logE,ts:Date.now()}); renderLog(window._logModo||'entregador'); }
 
-// ============ LIMPEZA DE DADOS ANTIGOS ============
-async function limparDadosAntigos() {
-    if(!confirm('⚠️ ATENÇÃO: Isso vai APAGAR PERMANENTEMENTE todos os registros do log com mais de 60 dias.\n\nDeseja continuar?')) return;
-    const hoje = new Date(); hoje.setHours(0,0,0,0);
-    const limite = new Date(hoje); limite.setDate(limite.getDate()-60);
-    const limiteStr = fmt(limite);
-    const antes = logE.length;
-    logE = logE.filter(entry => entry.data >= limiteStr);
-    const removidos = antes - logE.length;
-    await fbSave('log_entregas','dados',{dados:logE, ts:Date.now()});
-    alert(`✅ Limpeza concluída!\n\n- ${removidos} registros removidos (restam ${logE.length})`);
-    if(document.getElementById('sec-dash-entr').classList.contains('active')) renderDashEntr();
-    if(document.getElementById('sec-dash-rest').classList.contains('active')) renderDashRest();
-    if(document.getElementById('sec-log').classList.contains('active')) { dataLog=new Date(); renderLog(window._logModo||'entregador'); }
-}
-
 // ============ NAVEGAÇÃO ============
 const secoes={proc:'sec-proc','dash-entr':'sec-dash-entr','dash-rest':'sec-dash-rest',log:'sec-log'};
 const navLabels=['proc','dash-entr','dash-rest','log'];
@@ -547,4 +570,4 @@ async function init(){
 window.onload = init;
 </script>
 </body>
-</html>
+    </html>
