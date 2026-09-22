@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Ligeirinho's Busca">
-    <title>🔍 Busca Avançada</title>
+    <title>🔍 Busca</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231a1a1a'/><text x='50' y='65' text-anchor='middle' font-size='60'>🔍</text></svg>">
     <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231a1a1a'/><text x='50' y='65' text-anchor='middle' font-size='60'>🔍</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -16,8 +16,8 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Segoe UI', Arial, sans-serif; background: #1a1a1a; color: #fff; min-height: 100vh; padding: 10px; -webkit-tap-highlight-color: transparent; }
-        .header { text-align: center; padding: 15px 0; border-bottom: 2px solid #FFD700; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
-        .header h1 { color: #FFD700; font-size: 20px; }
+        .header { text-align: center; padding: 12px 0; border-bottom: 2px solid #FFD700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .header h1 { color: #FFD700; font-size: 18px; }
         .busca-container { display: flex; flex-direction: column; gap: 8px; background: #222; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
         .busca-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
         .busca-row select, .busca-row input, .busca-row button { flex: 1 1 auto; min-width: 80px; background: #1a1a1a; border: 2px solid #444; border-radius: 8px; padding: 8px 10px; color: #fff; font-size: 12px; font-family: inherit; }
@@ -34,29 +34,23 @@
         table { width: 100%; border-collapse: collapse; font-size: 11px; }
         table th { background: #1a1a1a; color: #FFD700; padding: 8px 5px; font-size: 10px; position: sticky; top: 0; z-index: 2; }
         table td { padding: 6px 5px; text-align: center; border-bottom: 1px solid #333; }
-        .sticky-col { position: sticky; left: 0; background: #2a2a2a; font-weight: 600; z-index: 1; }
+        .sticky-col { position: sticky; left: 0; background: #2a2a2a; font-weight: 600; z-index: 1; text-align: left; padding-left: 8px; }
         th.sticky-col { background: #1a1a1a; z-index: 3; }
         .total-col { background: #1a1a1a !important; color: #FFD700 !important; font-weight: bold; }
         .mini-card { background: #1a1a1a; padding: 12px; border-radius: 8px; text-align: center; border: 1px solid #333; }
         .mini-card .value { font-size: 24px; color: #FFD700; font-weight: bold; }
         .mini-card .label { font-size: 10px; color: #aaa; text-transform: uppercase; }
         .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 10px 0; }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .empty-state { text-align: center; padding: 30px; color: #888; font-size: 14px; }
-        .chart-container { background: #222; padding: 10px; border-radius: 8px; margin: 10px 0; }
-        .comparacao { background: #1f1f1f; padding: 8px; border-radius: 6px; border-left: 4px solid #FFD700; }
-        .trend-up { color: #22c55e; } .trend-down { color: #dc2626; } .trend-flat { color: #f59e0b; }
+        .barra { height: 12px; background: #FFD700; border-radius: 3px; display: inline-block; vertical-align: middle; }
         .checkbox-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         .checkbox-group label { color: #ccc; font-size: 11px; display: flex; align-items: center; gap: 3px; }
-        .legenda { font-size: 10px; color: #aaa; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 12px; }
-        .legenda span { display: flex; align-items: center; gap: 4px; }
-        @media (max-width: 480px) { .grid-2 { grid-template-columns: 1fr; } }
+        .turno-tag { font-weight: bold; }
     </style>
 </head>
 <body>
 <div class="header">
-    <h1>🔍 Busca Avançada</h1>
-    <button class="btn btn-outline btn-sm" onclick="exportarCSV()">📥 CSV</button>
+    <h1>🔍 Busca</h1>
 </div>
 <div class="busca-container">
     <div class="busca-row">
@@ -64,47 +58,38 @@
             <option value="entregador">👤 Entregador</option>
             <option value="estabelecimento">🏪 Estabelecimento</option>
         </select>
-        <select id="busca-turno" onchange="prepararBusca()">
-            <option value="todos">🔄 Todos</option>
-            <option value="manha">🌅 Manhã</option>
-            <option value="almoco">☀️ Almoço</option>
-            <option value="tarde">🌤️ Tarde</option>
-            <option value="noite">🌙 Noite</option>
+        <select id="busca-turno" onchange="atualizarBusca()">
+            <option value="todos">🔄 Todos os turnos</option>
+            <option value="manha">🌅 Manhã (7h-10h)</option>
+            <option value="almoco">☀️ Almoço (11h-13h)</option>
+            <option value="tarde">🌤️ Tarde (14h-17h)</option>
+            <option value="noite">🌙 Noite (18h-22h)</option>
         </select>
-        <select id="busca-nome" style="flex:2;"><option value="">Selecione...</option></select>
-        <label><input type="checkbox" id="incluir-inativos" checked> Inativos</label>
+        <select id="busca-nome" style="flex:2;" onchange="atualizarBusca()">
+            <option value="">Selecione...</option>
+        </select>
+        <label><input type="checkbox" id="incluir-inativos" checked onchange="prepararBusca()"> Inativos</label>
     </div>
     <div class="busca-row">
-        <input type="date" id="busca-inicio" placeholder="De">
-        <input type="date" id="busca-fim" placeholder="Até">
+        <input type="date" id="busca-inicio" onchange="atualizarBusca()" placeholder="De">
+        <input type="date" id="busca-fim" onchange="atualizarBusca()" placeholder="Até">
         <button class="btn btn-outline btn-sm" onclick="setPeriodo('hoje')">📅 Hoje</button>
+        <button class="btn btn-outline btn-sm" onclick="setPeriodo('ontem')">Ontem</button>
         <button class="btn btn-outline btn-sm" onclick="setPeriodo('7dias')">7d</button>
         <button class="btn btn-outline btn-sm" onclick="setPeriodo('mes')">Mês</button>
-        <button class="btn btn-gold btn-sm" onclick="atualizarBusca()">🔍 Buscar</button>
         <button class="btn btn-outline btn-sm" onclick="limparBusca()">✖️</button>
     </div>
     <div class="busca-row">
-        <select id="busca-mes" onchange="aplicarMes()">
-            <option value="">Mês...</option>
-            <option value="2026-01">Jan/2026</option><option value="2026-02">Fev/2026</option>
-            <option value="2026-03">Mar/2026</option><option value="2026-04">Abr/2026</option>
-            <option value="2026-05">Mai/2026</option><option value="2026-06">Jun/2026</option>
-        </select>
         <div class="checkbox-group">
-            <label><input type="checkbox" class="dia-semana" value="0"> Dom</label>
-            <label><input type="checkbox" class="dia-semana" value="1"> Seg</label>
-            <label><input type="checkbox" class="dia-semana" value="2"> Ter</label>
-            <label><input type="checkbox" class="dia-semana" value="3"> Qua</label>
-            <label><input type="checkbox" class="dia-semana" value="4"> Qui</label>
-            <label><input type="checkbox" class="dia-semana" value="5"> Sex</label>
-            <label><input type="checkbox" class="dia-semana" value="6"> Sáb</label>
+            <span style="font-size:11px;color:#aaa;">Dias:</span>
+            <label><input type="checkbox" class="dia-semana" value="0" onchange="atualizarBusca()"> Dom</label>
+            <label><input type="checkbox" class="dia-semana" value="1" onchange="atualizarBusca()"> Seg</label>
+            <label><input type="checkbox" class="dia-semana" value="2" onchange="atualizarBusca()"> Ter</label>
+            <label><input type="checkbox" class="dia-semana" value="3" onchange="atualizarBusca()"> Qua</label>
+            <label><input type="checkbox" class="dia-semana" value="4" onchange="atualizarBusca()"> Qui</label>
+            <label><input type="checkbox" class="dia-semana" value="5" onchange="atualizarBusca()"> Sex</label>
+            <label><input type="checkbox" class="dia-semana" value="6" onchange="atualizarBusca()"> Sáb</label>
         </div>
-    </div>
-    <div class="busca-row" style="border-top:1px solid #333; padding-top:6px;">
-        <label style="font-size:11px; color:#aaa;">Comparar período:</label>
-        <input type="date" id="comp-inicio" placeholder="De">
-        <input type="date" id="comp-fim" placeholder="Até">
-        <button class="btn btn-outline btn-sm" onclick="atualizarBusca()">Comparar</button>
     </div>
 </div>
 <div id="busca-resultado"></div>
@@ -127,392 +112,320 @@ const TURNOS = {
     'tarde': { label: '🌤️ Tarde', indices: [7,8,9,10], cor: '#3b82f6' },
     'noite': { label: '🌙 Noite', indices: [11,12,13,14,15], cor: '#8b5cf6' }
 };
-let listaE=[], listaR=[], dadosE={}, dadosR={}, inativosE=[], inativosR=[], logE=[];
-let chartHora=null, chartDia=null;
+let listaE=[], listaR=[], inativosE=[], inativosR=[], logE=[];
 
 function fmt(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-function parseData(s){ const p=s.split('-'); return new Date(p[0],p[1]-1,p[2]); }
+function horaToIdx(h){ let hh=parseInt(h.split(':')[0]); if(hh<7)hh=7; if(hh>22)hh=22; return hh-7; }
 
-async function fbLoad(col){ 
-    if(col==='log_entregas'){ try{ const snap=await db.collection(col).doc('dados').get(); if(snap.exists){const d=snap.data(); localStorage.setItem(`fb_${col}_dados`,JSON.stringify(d)); return d;} }catch(e){} const c=localStorage.getItem(`fb_${col}_dados`); return c?JSON.parse(c):null; }
-    else { try{ const snap=await db.collection(col).doc('dados').get(); if(snap.exists){const d=snap.data(); localStorage.setItem(`fb_${col}_dados`,JSON.stringify(d)); return d;} }catch(e){} const c=localStorage.getItem(`fb_${col}_dados`); return c?JSON.parse(c):null; }
-}
+async function fbLoad(col){ try{ const snap=await db.collection(col).doc('dados').get(); if(snap.exists){const d=snap.data(); localStorage.setItem(`fb_${col}_dados`,JSON.stringify(d)); return d;} }catch(e){} const c=localStorage.getItem(`fb_${col}_dados`); return c?JSON.parse(c):null; }
 
-function temEntregaNoTurno(fonte, nome, di, df, turnoKey){
-    const indices = turnoKey === 'todos' ? null : TURNOS[turnoKey].indices;
-    const datas = Object.keys(fonte).filter(d => (!di || d>=di) && (!df || d<=df));
-    for(let data of datas){
-        const dia = fonte[data];
-        if(dia && dia[nome]){
-            const arr = dia[nome];
-            if(indices === null){
-                if(arr.reduce((a,b)=>a+b,0) > 0) return true;
-            } else {
-                for(let idx of indices){
-                    if(arr[idx] > 0) return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-
+// ============ PREPARAR LISTA ============
 async function prepararBusca(){
-    const fbE=await fbLoad('entregadores'); if(fbE){listaE=fbE.lista||[]; dadosE=fbE.dados||{}; inativosE=fbE.inativos||[];}
-    const fbR=await fbLoad('restaurantes'); if(fbR){listaR=fbR.lista||[]; dadosR=fbR.dados||{}; inativosR=fbR.inativos||[];}
-    const fbL=await fbLoad('log_entregas'); if(fbL){logE=fbL.dados||[];}
-    const tipo=document.getElementById('busca-tipo').value;
-    const incluir=document.getElementById('incluir-inativos').checked;
-    const turno=document.getElementById('busca-turno').value;
-    const di=document.getElementById('busca-inicio').value;
-    const df=document.getElementById('busca-fim').value;
-    const select=document.getElementById('busca-nome');
-    select.innerHTML='<option value="">Selecione...</option>';
-    let lista = tipo==='entregador' ? listaE : listaR;
-    let inativos = tipo==='entregador' ? inativosE : inativosR;
+    const fbE = await fbLoad('entregadores');
+    if(fbE){ listaE = fbE.lista || []; inativosE = fbE.inativos || []; }
+    const fbR = await fbLoad('restaurantes');
+    if(fbR){ listaR = fbR.lista || []; inativosR = fbR.inativos || []; }
+    const fbL = await fbLoad('log_entregas');
+    if(fbL){ logE = fbL.dados || []; }
+
+    const tipo = document.getElementById('busca-tipo').value;
+    const incluir = document.getElementById('incluir-inativos').checked;
+    const select = document.getElementById('busca-nome');
+    const valorAtual = select.value;
+    select.innerHTML = '<option value="">Selecione...</option><option value="__TODOS__">📋 TODOS (resumo)</option>';
+    let lista = tipo === 'entregador' ? listaE : listaR;
+    let inativos = tipo === 'entregador' ? inativosE : inativosR;
     let todos = [...lista];
     if(incluir) todos = [...todos, ...inativos];
-    const fonte = tipo==='entregador' ? dadosE : dadosR;
-    if(turno !== 'todos'){
-        todos = todos.filter(nome => temEntregaNoTurno(fonte, nome, di, df, turno));
-    }
-    todos.sort().forEach(n=>select.innerHTML+=`<option value="${n}">${n}</option>`);
+    todos.sort().forEach(n => select.innerHTML += `<option value="${n}">${n}</option>`);
+    if(valorAtual && [...select.options].some(o => o.value === valorAtual)) select.value = valorAtual;
     atualizarBusca();
 }
 
+// ============ PERÍODO ============
 function setPeriodo(tipo){
-    const hoje=new Date();
-    const inicio=document.getElementById('busca-inicio');
-    const fim=document.getElementById('busca-fim');
-    if(tipo==='hoje'){ inicio.value=fmt(hoje); fim.value=fmt(hoje); }
-    else if(tipo==='7dias'){ const d=new Date(hoje); d.setDate(d.getDate()-6); inicio.value=fmt(d); fim.value=fmt(hoje); }
-    else if(tipo==='mes'){ const d=new Date(hoje); d.setDate(1); inicio.value=fmt(d); fim.value=fmt(hoje); }
-    prepararBusca();
-}
-function aplicarMes(){
-    const val=document.getElementById('busca-mes').value;
-    if(!val)return;
-    const [ano,mes]=val.split('-').map(Number);
-    const inicio=new Date(ano,mes-1,1);
-    const fim=new Date(ano,mes,0);
-    document.getElementById('busca-inicio').value=fmt(inicio);
-    document.getElementById('busca-fim').value=fmt(fim);
-    prepararBusca();
+    const hoje = new Date();
+    const inicio = document.getElementById('busca-inicio');
+    const fim = document.getElementById('busca-fim');
+    if(tipo === 'hoje'){ inicio.value = fmt(hoje); fim.value = fmt(hoje); }
+    else if(tipo === 'ontem'){ const d = new Date(hoje); d.setDate(d.getDate()-1); inicio.value = fmt(d); fim.value = fmt(d); }
+    else if(tipo === '7dias'){ const d = new Date(hoje); d.setDate(d.getDate()-6); inicio.value = fmt(d); fim.value = fmt(hoje); }
+    else if(tipo === 'mes'){ const d = new Date(hoje); d.setDate(1); inicio.value = fmt(d); fim.value = fmt(hoje); }
+    atualizarBusca();
 }
 function limparBusca(){
-    document.getElementById('busca-inicio').value='';
-    document.getElementById('busca-fim').value='';
-    document.getElementById('busca-nome').value='';
-    document.getElementById('busca-resultado').innerHTML='';
-    document.getElementById('comp-inicio').value='';
-    document.getElementById('comp-fim').value='';
-    if(chartHora){chartHora.destroy(); chartHora=null;}
-    if(chartDia){chartDia.destroy(); chartDia=null;}
+    document.getElementById('busca-inicio').value = '';
+    document.getElementById('busca-fim').value = '';
+    document.getElementById('busca-nome').value = '';
+    document.querySelectorAll('.dia-semana').forEach(cb => cb.checked = false);
+    document.getElementById('busca-resultado').innerHTML = '';
 }
 
 function getDiasSemanaSelecionados(){
-    const cbs=document.querySelectorAll('.dia-semana:checked');
-    return Array.from(cbs).map(cb=>parseInt(cb.value));
+    return Array.from(document.querySelectorAll('.dia-semana:checked')).map(cb => parseInt(cb.value));
 }
 
-function calcularEstatisticas(fonte, nome, di, df, diasSemana, turnoKey){
-    const indices = turnoKey === 'todos' ? null : TURNOS[turnoKey].indices;
-    let totalGeral=0, totalPeriodo=0, totalComp=0;
-    const porHora=new Array(16).fill(0), porDiaSemana=new Array(7).fill(0);
-    const porHoraComp=new Array(16).fill(0), porDiaSemanaComp=new Array(7).fill(0);
-    const turnos={};
-    Object.keys(TURNOS).forEach(t=>{turnos[t]=0;});
-    let ultimaEntrega=null, diasComEntrega=0;
-    const datas=Object.keys(fonte).sort();
-    const compInicio=document.getElementById('comp-inicio').value;
-    const compFim=document.getElementById('comp-fim').value;
-
-    datas.forEach(data=>{
-        const dia=fonte[data];
-        if(!dia || !dia[nome]) return;
-        let val = 0;
-        if(indices === null){
-            val = dia[nome].reduce((a,b)=>a+b,0);
-        } else {
-            for(let idx of indices) val += (dia[nome][idx]||0);
+// ============ FILTRO DO LOG ============
+function filtrarLog(di, df, turnoKey, diasSemana){
+    return logE.filter(e => {
+        if(di && e.data < di) return false;
+        if(df && e.data > df) return false;
+        if(diasSemana.length > 0){
+            const [a,m,d] = e.data.split('-').map(Number);
+            if(!diasSemana.includes(new Date(a,m-1,d).getDay())) return false;
         }
-        if(val === 0) return;
-        totalGeral += val;
-        diasComEntrega++;
-        if(!ultimaEntrega || data>ultimaEntrega) ultimaEntrega=data;
-        const [a,m,d]=data.split('-').map(Number);
-        const diaSem=new Date(a,m-1,d).getDay();
-        if(diasSemana.length>0 && !diasSemana.includes(diaSem)) return;
-
-        if((!di || data>=di) && (!df || data<=df)){
-            totalPeriodo += val;
-            porDiaSemana[diaSem] += val;
-            if(indices === null){
-                dia[nome].forEach((v,i)=>{
-                    porHora[i] += v;
-                    Object.keys(TURNOS).forEach(tk=>{
-                        if(TURNOS[tk].indices.includes(i)) turnos[tk] += v;
-                    });
-                });
-            } else {
-                for(let idx of indices){
-                    porHora[idx] += dia[nome][idx];
-                    turnos[turnoKey] += dia[nome][idx];
-                }
-            }
-        }
-        if(compInicio && compFim && data>=compInicio && data<=compFim){
-            totalComp += val;
-            porDiaSemanaComp[diaSem] += val;
-            if(indices === null){
-                dia[nome].forEach((v,i)=>{
-                    porHoraComp[i] += v;
-                });
-            } else {
-                for(let idx of indices){
-                    porHoraComp[idx] += dia[nome][idx];
-                }
-            }
-        }
-    });
-
-    const mediaGeral = diasComEntrega>0 ? (totalGeral/diasComEntrega).toFixed(1) : 0;
-    let melhorTurno = turnoKey;
-    if(turnoKey === 'todos'){
-        const entries = Object.entries(turnos).sort((a,b)=>b[1]-a[1]);
-        melhorTurno = entries.length>0 ? entries[0][0] : 'nenhum';
-    }
-    const melhorHora = porHora.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v)[0];
-    const melhorHoraLabel = melhorHora && melhorHora.v>0 ? H[melhorHora.i] : '-';
-
-    return {
-        totalGeral, totalPeriodo, totalComp,
-        porHora, porDiaSemana, porHoraComp, porDiaSemanaComp,
-        turnos,
-        ultimaEntrega, diasComEntrega, mediaGeral,
-        melhorTurno, melhorHora: melhorHoraLabel
-    };
-}
-
-function atualizarBusca(){
-    const tipo=document.getElementById('busca-tipo').value;
-    const nome=document.getElementById('busca-nome').value;
-    const di=document.getElementById('busca-inicio').value;
-    const df=document.getElementById('busca-fim').value;
-    const turnoKey=document.getElementById('busca-turno').value;
-    const diasSemana=getDiasSemanaSelecionados();
-    if(!nome){document.getElementById('busca-resultado').innerHTML='<div class="empty-state">🔍 Selecione um nome para buscar</div>';return;}
-    const fonte=tipo==='entregador'?dadosE:dadosR;
-    const label=tipo==='entregador'?'Entregador':'Estabelecimento';
-
-    const stats = calcularEstatisticas(fonte, nome, di, df, diasSemana, turnoKey);
-    const {totalGeral, totalPeriodo, totalComp, porHora, porDiaSemana, porHoraComp, porDiaSemanaComp, turnos, ultimaEntrega, diasComEntrega, mediaGeral, melhorTurno, melhorHora} = stats;
-
-    // Tendência
-    let tendencia='flat', variacao=0;
-    if(diasComEntrega>7){
-        const datas=Object.keys(fonte).filter(d=>{
-            const dia=fonte[d];
-            if(!dia || !dia[nome]) return false;
-            let val=0;
-            const indices=turnoKey==='todos'?null:TURNOS[turnoKey].indices;
-            if(indices===null) val=dia[nome].reduce((a,b)=>a+b,0);
-            else for(let idx of indices) val += (dia[nome][idx]||0);
-            return val>0;
-        }).sort();
-        const ultimas=datas.slice(-7);
-        const anteriores=datas.slice(-14,-7);
-        const somaUlt=ultimas.reduce((s,d)=>{
-            const dia=fonte[d];
-            let val=0;
-            const indices=turnoKey==='todos'?null:TURNOS[turnoKey].indices;
-            if(indices===null) val=dia[nome].reduce((a,b)=>a+b,0);
-            else for(let idx of indices) val += (dia[nome][idx]||0);
-            return s+val;
-        },0);
-        const somaAnt=anteriores.reduce((s,d)=>{
-            const dia=fonte[d];
-            let val=0;
-            const indices=turnoKey==='todos'?null:TURNOS[turnoKey].indices;
-            if(indices===null) val=dia[nome].reduce((a,b)=>a+b,0);
-            else for(let idx of indices) val += (dia[nome][idx]||0);
-            return s+val;
-        },0);
-        if(somaAnt>0){ variacao = ((somaUlt - somaAnt)/somaAnt*100); tendencia = variacao>5?'up':variacao<-5?'down':'flat'; }
-    }
-
-    let html = `<div class="section-title">🔍 ${label}: <span style="color:#fff;">${nome}</span> <span class="small">${di||'início'} - ${df||'fim'}</span>`;
-    if(turnoKey!=='todos') html += ` <span class="small" style="color:${TURNOS[turnoKey].cor};">${TURNOS[turnoKey].label}</span>`;
-    html += `</div>`;
-
-    // Cards
-    html += `<div class="grid-4">
-        <div class="mini-card"><div class="value">${totalPeriodo}</div><div class="label">No Período</div></div>
-        <div class="mini-card"><div class="value">${totalGeral}</div><div class="label">Total Geral</div></div>
-        <div class="mini-card"><div class="value">${mediaGeral}</div><div class="label">Média/Dia Trab.</div></div>
-        <div class="mini-card"><div class="value">${ultimaEntrega?ultimaEntrega.split('-').reverse().join('/'):'Nunca'}</div><div class="label">Última Entrega</div></div>
-    </div>`;
-    html += `<div class="grid-4">
-        <div class="mini-card" style="border-left:4px solid #FFD700;"><div class="value">${TURNOS[melhorTurno]?.label || melhorTurno}</div><div class="label">Melhor Turno</div></div>
-        <div class="mini-card" style="border-left:4px solid #22c55e;"><div class="value">${melhorHora}</div><div class="label">Melhor Horário</div></div>
-        <div class="mini-card"><div class="value">${diasComEntrega}</div><div class="label">Dias com Entrega</div></div>
-        <div class="mini-card"><div class="value">${tendencia==='up'?'📈':tendencia==='down'?'📉':'➖'} ${variacao.toFixed(0)}%</div><div class="label">Tendência (7 dias)</div></div>
-    </div>`;
-
-    // Comparação
-    if(totalComp>0){
-        html += `<div class="section-title">📊 Comparação com período anterior</div>
-        <div class="grid-2">
-            <div class="mini-card" style="border-left:4px solid #3b82f6;"><div class="value">${totalPeriodo}</div><div class="label">Período atual</div></div>
-            <div class="mini-card" style="border-left:4px solid #f59e0b;"><div class="value">${totalComp}</div><div class="label">Período comparado</div></div>
-        </div>`;
-        const dif = totalPeriodo - totalComp;
-        const pct = totalComp>0 ? (dif/totalComp*100).toFixed(1) : '∞';
-        html += `<div class="comparacao">🔄 Variação: <strong style="color:${dif>=0?'#22c55e':'#dc2626'};">${dif>=0?'+':''}${dif} (${pct}%)</strong></div>`;
-    }
-
-    // Por hora
-    html += `<div class="section-title">📊 Por Horário</div>`;
-    let horasMostrar = H;
-    if(turnoKey!=='todos'){
-        horasMostrar = TURNOS[turnoKey].indices.map(i=>H[i]);
-    }
-    html += `<div class="table-wrap"><table><thead><tr><th>Hora</th>`;
-    horasMostrar.forEach(h=>html+=`<th>${h}</th>`);
-    html+=`<th>Tot</th></tr></thead><tbody><tr><td><strong>Total</strong></td>`;
-    let somaHora=0;
-    if(turnoKey==='todos'){
-        porHora.forEach(v=>{html+=`<td>${v||'-'}</td>`; somaHora+=v;});
-    } else {
-        TURNOS[turnoKey].indices.forEach(idx=>{html+=`<td>${porHora[idx]||'-'}</td>`; somaHora+=porHora[idx]||0;});
-    }
-    html+=`<td class="total-col">${somaHora}</td></tr></tbody></table></div>`;
-
-    html += `<div class="chart-container"><canvas id="chartHora" height="80"></canvas></div>`;
-
-    // Dia da semana
-    html += `<div class="section-title">📅 Por Dia da Semana</div>`;
-    html += `<div class="table-wrap"><table><thead><tr>`;
-    DIAS_SEMANA.forEach(d=>html+=`<th>${d}</th>`);
-    html+=`<th>Tot</th></tr></thead><tbody><tr>`;
-    let somaDia=0;
-    porDiaSemana.forEach(v=>{html+=`<td>${v||'-'}</td>`; somaDia+=v;});
-    html+=`<td class="total-col">${somaDia}</td></tr></tbody></table></div>`;
-    html += `<div class="chart-container"><canvas id="chartDia" height="80"></canvas></div>`;
-
-    // Turnos
-    html += `<div class="section-title">🕐 Por Turno (período)</div><div class="grid-4">`;
-    Object.entries(turnos).forEach(([tk, v])=>{
-        const pct = totalPeriodo>0 ? (v/totalPeriodo*100).toFixed(1) : 0;
-        const destaque = tk === turnoKey ? 'border:2px solid #FFD700;' : '';
-        html += `<div class="mini-card" style="border-left:4px solid ${TURNOS[tk].cor}; ${destaque}"><div class="value">${v}</div><div class="label">${TURNOS[tk].label} (${pct}%)</div></div>`;
-    });
-    html += `</div>`;
-
-    // ============ RANKING CORRIGIDO USANDO O LOG ============
-    html += `<div class="section-title">🏆 Top 20 ${tipo==='entregador' ? 'Estabelecimentos' : 'Entregadores'} que mais atuaram com <span style="color:#fff;">${nome}</span></div>`;
-    
-    // Filtrar log pelo período, turno e nome
-    let logFiltrado = logE.filter(entry => {
-        // Data
-        if(di && entry.data < di) return false;
-        if(df && entry.data > df) return false;
-        // Turno
         if(turnoKey !== 'todos'){
-            const hora = parseInt(entry.hora.split(':')[0]);
-            const idx = hora - 7; // 7h = índice 0
-            if(idx < 0 || idx > 15) return false;
+            const idx = horaToIdx(e.hora);
             if(!TURNOS[turnoKey].indices.includes(idx)) return false;
         }
-        // O nome deve ser o procurado no lado correspondente
-        if(tipo === 'entregador'){
-            // Buscamos entregador, queremos os estabelecimentos que ele atendeu
-            return entry.entregador === nome;
-        } else {
-            // Buscamos estabelecimento, queremos os entregadores que atenderam ele
-            return entry.restaurante === nome;
-        }
+        return true;
     });
+}
 
-    // Agrupar pelo outro lado
-    const ranking = {};
-    logFiltrado.forEach(entry => {
-        const chave = tipo === 'entregador' ? entry.restaurante : entry.entregador;
-        ranking[chave] = (ranking[chave] || 0) + 1;
-    });
+// ============ ATUALIZAR BUSCA ============
+function atualizarBusca(){
+    const tipo = document.getElementById('busca-tipo').value;
+    const nome = document.getElementById('busca-nome').value;
+    const turnoKey = document.getElementById('busca-turno').value;
+    const di = document.getElementById('busca-inicio').value;
+    const df = document.getElementById('busca-fim').value;
+    const diasSemana = getDiasSemanaSelecionados();
 
-    // Ordenar e pegar top 20
-    const rank = Object.entries(ranking).sort((a,b)=>b[1]-a[1]).slice(0,20);
-    if(rank.length > 0){
-        html += `<div class="table-wrap"><table><thead><tr><th>#</th><th>${tipo==='entregador'?'Estabelecimento':'Entregador'}</th><th>Total</th></tr></thead><tbody>`;
-        rank.forEach(([n, t], i)=>{
-            const medalha = i===0 ? '🥇' : i===1 ? '🥈' : i===2 ? '🥉' : `${i+1}º`;
-            html += `<tr><td>${medalha}</td><td>${n}</td><td style="color:#FFD700;font-weight:bold;">${t}</td></tr>`;
-        });
-        html += `</tbody></table></div>`;
+    if(!nome){
+        document.getElementById('busca-resultado').innerHTML = '<div class="empty-state">🔍 Selecione um nome ou "📋 TODOS" para ver o resumo</div>';
+        return;
+    }
+
+    const logFiltrado = filtrarLog(di, df, turnoKey, diasSemana);
+
+    if(nome === '__TODOS__'){
+        renderTodos(tipo, logFiltrado, turnoKey, di, df);
     } else {
-        html += `<div class="empty-state">Sem dados para ranking neste período/turno.</div>`;
+        renderIndividual(tipo, nome, logFiltrado, turnoKey, di, df);
+    }
+}
+
+// ============ MODO "TODOS" ============
+function renderTodos(tipo, logFiltrado, turnoKey, di, df){
+    const campo = tipo === 'entregador' ? 'entregador' : 'restaurante';
+    const label = tipo === 'entregador' ? 'Entregadores' : 'Estabelecimentos';
+    const inativos = tipo === 'entregador' ? inativosE : inativosR;
+
+    // Agrupar por nome
+    const agrupado = {};
+    logFiltrado.forEach(e => {
+        const n = e[campo];
+        if(!agrupado[n]) agrupado[n] = { total: 0, horas: new Array(16).fill(0), turnos: {manha:0, almoco:0, tarde:0, noite:0} };
+        const idx = horaToIdx(e.hora);
+        agrupado[n].total++;
+        agrupado[n].horas[idx]++;
+        Object.entries(TURNOS).forEach(([tk, tc]) => {
+            if(tc.indices.includes(idx)) agrupado[n].turnos[tk]++;
+        });
+    });
+
+    const lista = Object.entries(agrupado).sort((a,b) => b[1].total - a[1].total);
+    const totalGeral = logFiltrado.length;
+    const datas = [...new Set(logFiltrado.map(e => e.data))].sort();
+
+    let titulo = `📋 ${label} no período`;
+    if(turnoKey !== 'todos') titulo += ` (${TURNOS[turnoKey].label})`;
+    titulo += di || df ? ` — ${di || 'início'} a ${df || 'fim'}` : '';
+
+    let html = `<div class="section-title">${titulo} <span class="small">${datas.length} dia(s)</span></div>`;
+
+    // Cards de resumo
+    html += `<div class="grid-4">
+        <div class="mini-card"><div class="value">${totalGeral}</div><div class="label">Total</div></div>
+        <div class="mini-card"><div class="value">${lista.length}</div><div class="label">${label} ativos</div></div>
+        <div class="mini-card"><div class="value">${datas.length}</div><div class="label">Dias</div></div>
+        <div class="mini-card"><div class="value">${(totalGeral / Math.max(1, datas.length)).toFixed(1)}</div><div class="label">Média/dia</div></div>
+    </div>`;
+
+    if(lista.length === 0){
+        html += `<div class="empty-state">Nenhum registro encontrado com esses filtros.</div>`;
+        document.getElementById('busca-resultado').innerHTML = html;
+        return;
     }
 
-    // Previsão
-    const hoje = new Date();
-    let proximo = 'não identificado';
-    for(let i=1;i<=7;i++){
-        const d = new Date(hoje);
-        d.setDate(d.getDate()+i);
-        const ds = fmt(d);
-        const dia = fonte[ds];
-        if(dia && dia[nome]){
-            let val=0;
-            if(turnoKey==='todos') val = dia[nome].reduce((a,b)=>a+b,0);
-            else for(let idx of TURNOS[turnoKey].indices) val += (dia[nome][idx]||0);
-            if(val>0){ proximo = ds.split('-').reverse().join('/'); break; }
-        }
+    // Tabela
+    html += `<div class="section-title">🏆 Ranking</div>`;
+    html += `<div class="table-wrap"><table><thead><tr>
+        <th class="sticky-col">${tipo === 'entregador' ? 'Entregador' : 'Estabelecimento'}</th>`;
+    if(turnoKey === 'todos'){
+        html += `<th>🌅</th><th>☀️</th><th>🌤️</th><th>🌙</th>`;
     }
-    html += `<div class="section-title">📅 Previsão <span class="small">próximo dia com entrega</span></div>
-        <div class="mini-card" style="border-left:4px solid #8b5cf6;"><div class="value">${proximo}</div><div class="label">Baseado no histórico</div></div>`;
+    html += `<th>Total</th><th>%</th></tr></thead><tbody>`;
+
+    const maior = lista[0][1].total;
+    lista.forEach(([n, d], i) => {
+        const pct = totalGeral > 0 ? ((d.total / totalGeral) * 100).toFixed(1) : 0;
+        const medalha = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}º`;
+        html += `<tr>
+            <td class="sticky-col">${medalha} ${n}${inativos.includes(n) ? ' 💤' : ''}</td>`;
+        if(turnoKey === 'todos'){
+            html += `<td style="color:#f59e0b;">${d.turnos.manha || '-'}</td>
+                     <td style="color:#ef4444;">${d.turnos.almoco || '-'}</td>
+                     <td style="color:#3b82f6;">${d.turnos.tarde || '-'}</td>
+                     <td style="color:#8b5cf6;">${d.turnos.noite || '-'}</td>`;
+        }
+        html += `<td class="total-col">${d.total}</td>
+            <td>${pct}%</td>
+        </tr>`;
+    });
+    html += `<tr style="background:#222;font-weight:bold;">
+        <td class="sticky-col">TOTAL</td>`;
+    if(turnoKey === 'todos'){
+        const soma = {manha:0, almoco:0, tarde:0, noite:0};
+        lista.forEach(([_, d]) => Object.keys(soma).forEach(k => soma[k] += d.turnos[k]));
+        html += `<td>${soma.manha}</td><td>${soma.almoco}</td><td>${soma.tarde}</td><td>${soma.noite}</td>`;
+    }
+    html += `<td class="total-col">${totalGeral}</td><td>100%</td></tr>`;
+    html += `</tbody></table></div>`;
+
+    // Distribuição por hora (se turno específico, apenas as horas do turno)
+    html += `<div class="section-title">📊 Distribuição por Hora</div>`;
+    const ph = new Array(16).fill(0);
+    logFiltrado.forEach(e => ph[horaToIdx(e.hora)]++);
+    let horasMostrar = H.map((h,i) => ({h, i}));
+    if(turnoKey !== 'todos') horasMostrar = TURNOS[turnoKey].indices.map(i => ({h: H[i], i}));
+    html += `<div class="table-wrap"><table><thead><tr><th>Hora</th>`;
+    horasMostrar.forEach(({h}) => html += `<th>${h}</th>`);
+    html += `<th>Total</th></tr></thead><tbody><tr><td><strong>Total</strong></td>`;
+    let soma = 0;
+    horasMostrar.forEach(({i}) => { html += `<td>${ph[i] || '-'}</td>`; soma += ph[i]; });
+    html += `<td class="total-col">${soma}</td></tr></tbody></table></div>`;
+
+    // Gráfico
+    html += `<div style="background:#222;padding:10px;border-radius:8px;margin:10px 0;"><canvas id="chartTodos" height="100"></canvas></div>`;
 
     document.getElementById('busca-resultado').innerHTML = html;
 
-    // Gráficos
-    setTimeout(()=>{
-        if(chartHora){ chartHora.destroy(); chartHora=null; }
-        if(chartDia){ chartDia.destroy(); chartDia=null; }
-        const ctxHora = document.getElementById('chartHora');
-        const ctxDia = document.getElementById('chartDia');
-        if(ctxHora){
-            let labels = H, data = porHora;
-            if(turnoKey!=='todos'){
-                labels = TURNOS[turnoKey].indices.map(i=>H[i]);
-                data = TURNOS[turnoKey].indices.map(i=>porHora[i]);
+    // Renderiza gráfico
+    setTimeout(() => {
+        const ctx = document.getElementById('chartTodos');
+        if(!ctx) return;
+        if(window._chartTodos) window._chartTodos.destroy();
+        const labels = horasMostrar.map(x => x.h);
+        const data = horasMostrar.map(x => ph[x.i]);
+        window._chartTodos = new Chart(ctx, {
+            type: 'bar',
+            data: { labels, datasets: [{ label: 'Entregas', data, backgroundColor: '#FFD700', borderRadius: 4 }] },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { color: '#aaa', stepSize: 1 } },
+                    x: { ticks: { color: '#aaa', maxRotation: 0 } }
+                }
             }
-            chartHora = new Chart(ctxHora, {
-                type: 'bar',
-                data: { labels: labels, datasets: [{ label: 'Entregas', data: data, backgroundColor: '#FFD700', borderRadius: 4 }] },
-                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: '#aaa', stepSize: 1 } }, x: { ticks: { color: '#aaa', maxRotation: 0 } } } }
-            });
-        }
-        if(ctxDia){
-            chartDia = new Chart(ctxDia, {
-                type: 'bar',
-                data: { labels: DIAS_SEMANA, datasets: [{ label: 'Entregas', data: porDiaSemana, backgroundColor: '#3b82f6', borderRadius: 4 }] },
-                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: '#aaa', stepSize: 1 } }, x: { ticks: { color: '#aaa' } } } }
-            });
-        }
+        });
     }, 100);
 }
 
-function exportarCSV(){
-    // (mantido igual, pode ser ajustado depois)
-    alert('Função CSV mantida.');
+// ============ MODO INDIVIDUAL ============
+function renderIndividual(tipo, nome, logFiltrado, turnoKey, di, df){
+    const campo = tipo === 'entregador' ? 'entregador' : 'restaurante';
+    const label = tipo === 'entregador' ? 'Entregador' : 'Estabelecimento';
+
+    // Filtra apenas registros desse nome
+    const meus = logFiltrado.filter(e => e[campo] === nome);
+    const total = meus.length;
+    const datas = [...new Set(meus.map(e => e.data))];
+
+    const ph = new Array(16).fill(0);
+    const pt = { '🌅 Manhã':0, '☀️ Almoço':0, '🌤️ Tarde':0, '🌙 Noite':0 };
+    meus.forEach(e => {
+        const idx = horaToIdx(e.hora);
+        ph[idx]++;
+        Object.entries(TURNOS).forEach(([tk, tc]) => {
+            if(tc.indices.includes(idx)) pt[tc.label]++;
+        });
+    });
+
+    const melhorHora = ph.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v)[0];
+    const melhorHoraLabel = melhorHora && melhorHora.v > 0 ? H[melhorHora.i] : '-';
+
+    let titulo = `🔍 ${label}: <span style="color:#fff;">${nome}</span>`;
+    if(turnoKey !== 'todos') titulo += ` <span class="small" style="color:${TURNOS[turnoKey].cor};">${TURNOS[turnoKey].label}</span>`;
+    if(di || df) titulo += ` <span class="small">${di||'início'} - ${df||'fim'}</span>`;
+
+    let html = `<div class="section-title">${titulo}</div>`;
+
+    html += `<div class="grid-4">
+        <div class="mini-card"><div class="value">${total}</div><div class="label">Total</div></div>
+        <div class="mini-card"><div class="value">${datas.length}</div><div class="label">Dias</div></div>
+        <div class="mini-card"><div class="value">${(total / Math.max(1, datas.length)).toFixed(1)}</div><div class="label">Média/dia</div></div>
+        <div class="mini-card"><div class="value">${melhorHoraLabel}</div><div class="label">Melhor hora</div></div>
+    </div>`;
+
+    if(total === 0){
+        html += `<div class="empty-state">Nenhum registro para "${nome}" com esses filtros.</div>`;
+        document.getElementById('busca-resultado').innerHTML = html;
+        return;
+    }
+
+    // Por turno
+    if(turnoKey === 'todos'){
+        html += `<div class="section-title">🕐 Por Turno</div><div class="grid-4">`;
+        Object.entries(pt).forEach(([t, v]) => {
+            const cor = Object.values(TURNOS).find(x => x.label === t)?.cor || '#FFD700';
+            const pct = total > 0 ? ((v/total)*100).toFixed(0) : 0;
+            html += `<div class="mini-card" style="border-left:4px solid ${cor};"><div class="value">${v}</div><div class="label">${t} (${pct}%)</div></div>`;
+        });
+        html += `</div>`;
+    }
+
+    // Por hora
+    let horasMostrar = H.map((h,i) => ({h, i}));
+    if(turnoKey !== 'todos') horasMostrar = TURNOS[turnoKey].indices.map(i => ({h: H[i], i}));
+    html += `<div class="section-title">📊 Por Hora</div><div class="table-wrap"><table><thead><tr><th>Hora</th>`;
+    horasMostrar.forEach(({h}) => html += `<th>${h}</th>`);
+    html += `<th>Total</th></tr></thead><tbody><tr><td><strong>Total</strong></td>`;
+    let soma = 0;
+    horasMostrar.forEach(({i}) => { html += `<td>${ph[i] || '-'}</td>`; soma += ph[i]; });
+    html += `<td class="total-col">${soma}</td></tr></tbody></table></div>`;
+
+    // Por dia
+    const porDia = {};
+    meus.forEach(e => { porDia[e.data] = (porDia[e.data] || 0) + 1; });
+    const diasOrd = Object.keys(porDia).sort().reverse();
+    if(diasOrd.length > 0){
+        html += `<div class="section-title">📅 Por Dia</div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Total</th></tr></thead><tbody>`;
+        diasOrd.forEach(d => {
+            const [a,m,dd] = d.split('-');
+            html += `<tr><td>${dd}/${m}/${a}</td><td style="color:#FFD700;">${porDia[d]}</td></tr>`;
+        });
+        html += `</tbody></table></div>`;
+    }
+
+    // Gráfico
+    html += `<div style="background:#222;padding:10px;border-radius:8px;margin:10px 0;"><canvas id="chartInd" height="100"></canvas></div>`;
+
+    document.getElementById('busca-resultado').innerHTML = html;
+
+    setTimeout(() => {
+        const ctx = document.getElementById('chartInd');
+        if(!ctx) return;
+        if(window._chartInd) window._chartInd.destroy();
+        const labels = horasMostrar.map(x => x.h);
+        const data = horasMostrar.map(x => ph[x.i]);
+        window._chartInd = new Chart(ctx, {
+            type: 'bar',
+            data: { labels, datasets: [{ label: 'Entregas', data, backgroundColor: '#FFD700', borderRadius: 4 }] },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { color: '#aaa', stepSize: 1 } },
+                    x: { ticks: { color: '#aaa', maxRotation: 0 } }
+                }
+            }
+        });
+    }, 100);
 }
 
-window.onload = function(){
-    prepararBusca();
-    const hoje = new Date();
-    const mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth()+1).padStart(2,'0')}`;
-    document.getElementById('busca-mes').value = mesAtual;
-};
+window.onload = prepararBusca;
 </script>
 </body>
 </html>
