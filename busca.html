@@ -425,6 +425,149 @@ function renderIndividual(tipo, nome, logFiltrado, turnoKey, di, df){
     }, 100);
 }
 
+// ============ MODO INDIVIDUAL ============
+function renderIndividual(tipo, nome, logFiltrado, turnoKey, di, df){
+    const campo = tipo === 'entregador' ? 'entregador' : 'restaurante';
+    const label = tipo === 'entregador' ? 'Entregador' : 'Estabelecimento';
+
+    const meus = logFiltrado.filter(e => e[campo] === nome);
+    const total = meus.length;
+    const datas = [...new Set(meus.map(e => e.data))];
+
+    const ph = new Array(16).fill(0);
+    const pt = { '🌅 Manhã':0, '☀️ Almoço':0, '🌤️ Tarde':0, '🌙 Noite':0 };
+    meus.forEach(e => {
+        const idx = horaToIdx(e.hora);
+        ph[idx]++;
+        Object.entries(TURNOS).forEach(([tk, tc]) => {
+            if(tc.indices.includes(idx)) pt[tc.label]++;
+        });
+    });
+
+    const melhorHora = ph.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v)[0];
+    const melhorHoraLabel = melhorHora && melhorHora.v > 0 ? H[melhorHora.i] : '-';
+
+    let titulo = `🔍 ${label}: <span style="color:#fff;">${nome}</span>`;
+    if(turnoKey !== 'todos') titulo += ` <span class="small" style="color:${TURNOS[turnoKey].cor};">${TURNOS[turnoKey].label}</span>`;
+    if(di || df) titulo += ` <span class="small">${di||'início'} - ${df||'fim'}</span>`;
+
+    let html = `<div class="section-title">${titulo}</div>`;
+
+    // === JÁ EXISTIA: Cards de resumo ===
+    html += `<div class="grid-4">
+        <div class="mini-card"><div class="value">${total}</div><div class="label">Total</div></div>
+        <div class="mini-card"><div class="value">${datas.length}</div><div class="label">Dias</div></div>
+        <div class="mini-card"><div class="value">${(total / Math.max(1, datas.length)).toFixed(1)}</div><div class="label">Média/dia</div></div>
+        <div class="mini-card"><div class="value">${melhorHoraLabel}</div><div class="label">Melhor hora</div></div>
+    </div>`;
+
+    if(total === 0){
+        html += `<div class="empty-state">Nenhum registro para "${nome}" com esses filtros.</div>`;
+        document.getElementById('busca-resultado').innerHTML = html;
+        return;
+    }
+
+    // === JÁ EXISTIA: Por Turno ===
+    if(turnoKey === 'todos'){
+        html += `<div class="section-title">🕐 Por Turno</div><div class="grid-4">`;
+        Object.entries(pt).forEach(([t, v]) => {
+            const cor = Object.values(TURNOS).find(x => x.label === t)?.cor || '#FFD700';
+            const pct = total > 0 ? ((v/total)*100).toFixed(0) : 0;
+            html += `<div class="mini-card" style="border-left:4px solid ${cor};"><div class="value">${v}</div><div class="label">${t} (${pct}%)</div></div>`;
+        });
+        html += `</div>`;
+    }
+
+    // ============================================================
+    // === NOVO: RANKING CRUZADO (ENTREGADOR ↔ ESTABELECIMENTO) ===
+    // ============================================================
+    const outroCampo = tipo === 'entregador' ? 'restaurante' : 'entregador';
+    const outroLabel = tipo === 'entregador' ? 'Estabelecimentos' : 'Entregadores';
+    const outroSingular = tipo === 'entregador' ? 'Estabelecimento' : 'Entregador';
+    const ranking = {};
+    meus.forEach(e => {
+        const outro = e[outroCampo];
+        ranking[outro] = (ranking[outro] || 0) + 1;
+    });
+    const rankOrd = Object.entries(ranking).sort((a,b) => b[1] - a[1]).slice(0, 20);
+
+    const subtitulo = tipo === 'entregador'
+        ? `onde <span style="color:#fff;">${nome}</span> mais pegou entregas`
+        : `quem mais entregou para <span style="color:#fff;">${nome}</span>`;
+
+    if(rankOrd.length > 0){
+        html += `<div class="section-title">🏆 Top 20 ${outroLabel} <span class="small">${subtitulo}</span></div>`;
+        html += `<div class="table-wrap"><table><thead><tr>
+            <th>#</th>
+            <th class="sticky-col">${outroSingular}</th>
+            <th>Total</th>
+            <th>%</th>
+        </tr></thead><tbody>`;
+        rankOrd.forEach(([n, t], i) => {
+            const medalha = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}º`;
+            const pct = total > 0 ? ((t/total)*100).toFixed(1) : 0;
+            html += `<tr>
+                <td>${medalha}</td>
+                <td class="sticky-col">${n}</td>
+                <td style="color:#FFD700;font-weight:bold;">${t}</td>
+                <td>${pct}%</td>
+            </tr>`;
+        });
+        html += `</tbody></table></div>`;
+    } else {
+        html += `<div class="section-title">🏆 Ranking</div><div class="empty-state">Sem dados para ranking.</div>`;
+    }
+    // === FIM DO NOVO BLOCO ===
+
+    // === JÁ EXISTIA: Por Hora ===
+    let horasMostrar = H.map((h,i) => ({h, i}));
+    if(turnoKey !== 'todos') horasMostrar = TURNOS[turnoKey].indices.map(i => ({h: H[i], i}));
+    html += `<div class="section-title">📊 Por Hora</div><div class="table-wrap"><table><thead><tr><th>Hora</th>`;
+    horasMostrar.forEach(({h}) => html += `<th>${h}</th>`);
+    html += `<th>Total</th></tr></thead><tbody><tr><td><strong>Total</strong></td>`;
+    let soma = 0;
+    horasMostrar.forEach(({i}) => { html += `<td>${ph[i] || '-'}</td>`; soma += ph[i]; });
+    html += `<td class="total-col">${soma}</td></tr></tbody></table></div>`;
+
+    // === JÁ EXISTIA: Por Dia ===
+    const porDia = {};
+    meus.forEach(e => { porDia[e.data] = (porDia[e.data] || 0) + 1; });
+    const diasOrd = Object.keys(porDia).sort().reverse();
+    if(diasOrd.length > 0){
+        html += `<div class="section-title">📅 Por Dia</div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Total</th></tr></thead><tbody>`;
+        diasOrd.forEach(d => {
+            const [a,m,dd] = d.split('-');
+            html += `<tr><td>${dd}/${m}/${a}</td><td style="color:#FFD700;">${porDia[d]}</td></tr>`;
+        });
+        html += `</tbody></table></div>`;
+    }
+
+    // === JÁ EXISTIA: Gráfico ===
+    html += `<div style="background:#222;padding:10px;border-radius:8px;margin:10px 0;"><canvas id="chartInd" height="100"></canvas></div>`;
+
+    document.getElementById('busca-resultado').innerHTML = html;
+
+    setTimeout(() => {
+        const ctx = document.getElementById('chartInd');
+        if(!ctx) return;
+        if(window._chartInd) window._chartInd.destroy();
+        const labels = horasMostrar.map(x => x.h);
+        const data = horasMostrar.map(x => ph[x.i]);
+        window._chartInd = new Chart(ctx, {
+            type: 'bar',
+            data: { labels, datasets: [{ label: 'Entregas', data, backgroundColor: '#FFD700', borderRadius: 4 }] },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { color: '#aaa', stepSize: 1 } },
+                    x: { ticks: { color: '#aaa', maxRotation: 0 } }
+                }
+            }
+        });
+    }, 100);
+}
+
 window.onload = prepararBusca;
 </script>
 </body>
