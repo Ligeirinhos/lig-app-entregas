@@ -73,6 +73,30 @@ firebase.initializeApp({
     apiKey: "AIzaSyBNACpsgB4XFn2FuiRQbG0Nbd-958aAKbI", authDomain: "ligeirinho-s.firebaseapp.com", projectId: "ligeirinho-s", storageBucket: "ligeirinho-s.firebasestorage.app", messagingSenderId: "10630838120", appId: "1:10630838120:web:7194dfdad262b5c9a288dd"
 });
 const db = firebase.firestore();
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+let migrado=false;
+function chave(e,n){ return [e.data,e.hora,e.restaurante,e.entregador,n].join('|'); }
+function numerar(l){ const c={}; return l.map(e=>{const b=chave(e,'');c[b]=(c[b]||0)+1;return chave(e,c[b]);}); }
+// um documento por mês; só grava o que mudou
+function gravar(add,del=[],marcar=false){
+  const meses={}, m=k=>meses[k.slice(0,7)]||(meses[k.slice(0,7)]={}), col=db.collection('log_entregas'), b=db.batch();
+  add.forEach(k=>m(k)[k]=true); del.forEach(k=>m(k)[k]=firebase.firestore.FieldValue.delete());
+  for(const mes in meses) b.set(col.doc(mes),{itens:meses[mes]},{merge:true});
+  if(marcar) b.set(col.doc('migrado'),{ts:Date.now()});
+  b.commit().catch(e=>alert('Erro ao salvar na nuvem: '+e.message));
+}
+function ouvirLog(depois){
+  let copiando=false;
+  db.collection('log_entregas').onSnapshot({includeMetadataChanges:true},s=>{
+    let antigo=[], novos=[]; migrado=false;
+    s.forEach(d=>{ if(d.id==='dados') antigo=d.data().dados||[]; else if(d.id==='migrado') migrado=true;
+      else Object.keys(d.data().itens||{}).forEach(k=>{const [data,hora,restaurante,entregador]=k.split('|'); novos.push({data,hora,restaurante,entregador,k});}); });
+    // copia o histórico antigo uma única vez; o documento 'dados' fica como reserva
+    if(!migrado && !s.metadata.fromCache && !copiando){ copiando=true; gravar(numerar(antigo),[],true); }
+    logE=migrado?novos:antigo.concat(novos); depois();
+  }, e=>alert('Erro ao ler o histórico: '+e.message));
+}
+
 
 // ============ DADOS ============
 let listaE = [], listaR = [], inativosE = [], inativosR = [], logE = [];
@@ -81,10 +105,10 @@ let online = navigator.onLine;
 
 function fmt(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 
-async function fbSave(col, doc, data){
-    localStorage.setItem(`fb_${col}_${doc}`, JSON.stringify(data));
-    if(!online) return;
-    try{ await db.collection(col).doc(doc).set(data, {merge:true}); } catch(e){}
+function fbSave(col, doc, data){ db.collection(col).doc(doc).set(data,{merge:true}).catch(e=>alert('Erro ao salvar: '+e.message)); }
+function renomear(campo, de, para){
+    const alvo = logE.filter(e=>e[campo]===de);
+    gravar(alvo.map(e=>chave({...e,[campo]:para}, e.k.split('|')[4]+'~'+de)), alvo.map(e=>e.k));
 }
 async function fbLoad(col){
     if(online){
@@ -141,9 +165,9 @@ function renderLista(tipo){
         html += `<div class="lista-item">
             <span class="nome">${nome}</span>
             <div class="actions">
-                <button class="btn btn-edit btn-xs" onclick="editarNome('${tipo}','${nome}')">✏️</button>
-                <button class="btn btn-outline btn-xs" onclick="inativar('${tipo}','${nome}')">💤</button>
-                <button class="btn btn-danger btn-xs" onclick="excluir('${tipo}','${nome}')">🗑️</button>
+                <button class="btn btn-edit btn-xs" onclick="editarNome('${tipo}','${nome.replace(/'/g,"\\'")}')">✏️</button>
+                <button class="btn btn-outline btn-xs" onclick="inativar('${tipo}','${nome.replace(/'/g,"\\'")}')">💤</button>
+                <button class="btn btn-danger btn-xs" onclick="excluir('${tipo}','${nome.replace(/'/g,"\\'")}')">🗑️</button>
             </div>
         </div>`;
     });
@@ -162,8 +186,8 @@ function renderInativos(tipo){
         html += `<div class="lista-item inativo">
             <span class="nome">${nome}</span>
             <div class="actions">
-                <button class="btn btn-edit btn-xs" onclick="reativar('${tipo}','${nome}')">🔄 Reativar</button>
-                <button class="btn btn-danger btn-xs" onclick="excluir('${tipo}','${nome}')">🗑️</button>
+                <button class="btn btn-edit btn-xs" onclick="reativar('${tipo}','${nome.replace(/'/g,"\\'")}')">🔄 Reativar</button>
+                <button class="btn btn-danger btn-xs" onclick="excluir('${tipo}','${nome.replace(/'/g,"\\'")}')">🗑️</button>
             </div>
         </div>`;
     });
@@ -197,6 +221,7 @@ async function addRest(){
 }
 
 async function editarNome(tipo, nomeAntigo){
+    if(!migrado){ alert('Conecte à internet uma vez antes.'); return; }
     const novo = prompt(`Editar "${nomeAntigo}"`, nomeAntigo);
     if(!novo || novo.trim() === nomeAntigo) return;
     const novoTrim = novo.trim();
@@ -214,12 +239,9 @@ async function editarNome(tipo, nomeAntigo){
     if(idxIna !== -1) inativos[idxIna] = novoTrim;
     // Atualiza o log: renomeia o campo correspondente
     const campo = tipo==='entr' ? 'entregador' : 'restaurante';
-    logE.forEach(entry => {
-        if(entry[campo] === nomeAntigo) entry[campo] = novoTrim;
-    });
+    renomear(campo, nomeAntigo, novoTrim);
     // Salva
     await fbSave(tipo==='entr' ? 'entregadores' : 'restaurantes', 'dados', {lista: lista, inativos: inativos, ts:Date.now()});
-    await fbSave('log_entregas','dados',{dados:logE, ts:Date.now()});
     renderLista(tipo);
     if(tipo==='entr') renderInativos('entr');
     else renderInativos('rest');
@@ -252,6 +274,7 @@ async function reativar(tipo, nome){
 }
 
 async function excluir(tipo, nome){
+    if(!migrado){ alert('Conecte à internet uma vez antes.'); return; }
     if(!confirm(`Excluir "${nome}" permanentemente?`)) return;
     const lista = tipo==='entr' ? listaE : listaR;
     const inativos = tipo==='entr' ? inativosE : inativosR;
@@ -275,14 +298,7 @@ async function excluir(tipo, nome){
         if(!lista.includes(novoNome) && !inativos.includes(novoNome)){
             lista.push(novoNome);
         }
-        logE.forEach(entry => {
-            if(entry[campo] === nome) entry[campo] = novoNome;
-        });
-        await fbSave('log_entregas','dados',{dados:logE, ts:Date.now()});
-    } else {
-        // Se não transferir, apenas remove do log (opcional, mas mantemos para manter consistência)
-        logE = logE.filter(entry => entry[campo] !== nome);
-        await fbSave('log_entregas','dados',{dados:logE, ts:Date.now()});
+        renomear(campo, nome, novoNome);
     }
     await fbSave(tipo==='entr' ? 'entregadores' : 'restaurantes', 'dados', {lista: lista, inativos: inativos, ts:Date.now()});
     renderLista(tipo);
@@ -295,8 +311,7 @@ async function init(){
     if(fbE){ listaE = fbE.lista || []; inativosE = fbE.inativos || []; }
     const fbR = await fbLoad('restaurantes');
     if(fbR){ listaR = fbR.lista || []; inativosR = fbR.inativos || []; }
-    const fbL = await fbLoad('log_entregas');
-    if(fbL){ logE = fbL.dados || []; }
+    ouvirLog(()=>{});
     renderLista('entr');
     renderLista('rest');
     // Esconde inativos inicialmente

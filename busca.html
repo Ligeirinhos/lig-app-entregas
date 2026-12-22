@@ -104,6 +104,30 @@ firebase.initializeApp({
     appId: "1:10630838120:web:7194dfdad262b5c9a288dd"
 });
 const db = firebase.firestore();
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+let migrado=false;
+function chave(e,n){ return [e.data,e.hora,e.restaurante,e.entregador,n].join('|'); }
+function numerar(l){ const c={}; return l.map(e=>{const b=chave(e,'');c[b]=(c[b]||0)+1;return chave(e,c[b]);}); }
+// um documento por mês; só grava o que mudou
+function gravar(add,del=[],marcar=false){
+  const meses={}, m=k=>meses[k.slice(0,7)]||(meses[k.slice(0,7)]={}), col=db.collection('log_entregas'), b=db.batch();
+  add.forEach(k=>m(k)[k]=true); del.forEach(k=>m(k)[k]=firebase.firestore.FieldValue.delete());
+  for(const mes in meses) b.set(col.doc(mes),{itens:meses[mes]},{merge:true});
+  if(marcar) b.set(col.doc('migrado'),{ts:Date.now()});
+  b.commit().catch(e=>alert('Erro ao salvar na nuvem: '+e.message));
+}
+function ouvirLog(depois){
+  let copiando=false;
+  db.collection('log_entregas').onSnapshot({includeMetadataChanges:true},s=>{
+    let antigo=[], novos=[]; migrado=false;
+    s.forEach(d=>{ if(d.id==='dados') antigo=d.data().dados||[]; else if(d.id==='migrado') migrado=true;
+      else Object.keys(d.data().itens||{}).forEach(k=>{const [data,hora,restaurante,entregador]=k.split('|'); novos.push({data,hora,restaurante,entregador,k});}); });
+    // copia o histórico antigo uma única vez; o documento 'dados' fica como reserva
+    if(!migrado && !s.metadata.fromCache && !copiando){ copiando=true; gravar(numerar(antigo),[],true); }
+    logE=migrado?novos:antigo.concat(novos); depois();
+  }, e=>alert('Erro ao ler o histórico: '+e.message));
+}
+
 const H = ['7h','8h','9h','10h','11h','12h','13h','14h','15h','16h','17h','18h','19h','20h','21h','22h'];
 const DIAS_SEMANA = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const TURNOS = {
@@ -125,8 +149,6 @@ async function prepararBusca(){
     if(fbE){ listaE = fbE.lista || []; inativosE = fbE.inativos || []; }
     const fbR = await fbLoad('restaurantes');
     if(fbR){ listaR = fbR.lista || []; inativosR = fbR.inativos || []; }
-    const fbL = await fbLoad('log_entregas');
-    if(fbL){ logE = fbL.dados || []; }
 
     const tipo = document.getElementById('busca-tipo').value;
     const incluir = document.getElementById('incluir-inativos').checked;
@@ -568,7 +590,7 @@ function renderIndividual(tipo, nome, logFiltrado, turnoKey, di, df){
     }, 100);
 }
 
-window.onload = prepararBusca;
+window.onload = async()=>{ await prepararBusca(); ouvirLog(atualizarBusca); };
 </script>
 </body>
 </html>
