@@ -225,7 +225,10 @@ function similaridade(nome1, nome2) {
 function processar() {
     const texto = document.getElementById('msg-wp').value.trim();
     if(!texto) return;
-    const linhas = texto.split('\n').filter(l=>l.trim());
+    const linhas = texto.split('\n').map(l=>l.trim()).filter(Boolean).reduce((a,l)=>{
+        if(l.startsWith('[') || !a.length) a.push(l); else a[a.length-1] += ' ' + l;
+        return a;
+    }, []);
     const regex = /^\[(\d{1,2}\/\d{1,2},?\s+\d{1,2}:\d{2})\]\s+([^:]+):\s*(.+)$/;
     let ultR=null, ultH=null, ultD=null, ja=[];
     _proc = [];
@@ -280,7 +283,9 @@ function processar() {
             } else if (!entregadorEncontrado) {
                 ignoradas.push(`Linha ${idx+1}: entregador "${nome}" não encontrado.`);
             }
-        } else if(!ehLike){
+        } else if(ehLike){
+            ignoradas.push(`Linha ${idx+1}: 👍 de "${nome}" sem estabelecimento reconhecido.`);
+        } else {
             let matches = todosR.map(r => {
                 const score = similaridade(nome, r);
                 return { nome: r, score };
@@ -310,6 +315,7 @@ function processar() {
                 ja = [];
             } else {
                 ignoradas.push(`Linha ${idx+1}: remetente "${nome}" não reconhecido como estabelecimento.`);
+                if(!apelidos[nome] && !todosE.some(e=>similaridade(nome,e)>0.5)) ultR = null;
             }
         }
     });
