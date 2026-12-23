@@ -451,7 +451,8 @@ function renderDashEntr(){
         html += `<th>${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}</th>`;
     }
     html += `<th>Tot</th><th>Dias</th></tr></thead><tbody>`;
-    const ativosOrdenados = ativos.sort();
+    // todos os cadastrados ativos aparecem, mesmo sem entrega no período
+    const ativosOrdenados = [...new Set([...listaE, ...ativos])].filter(n => !inativosE.includes(n)).sort((x,y)=>x.localeCompare(y,'pt-BR'));
     ativosOrdenados.forEach(nome => {
         html += `<tr><td class="sticky-col"><strong>${nome}</strong></td>`;
         let tot=0, dias=0, passados=0;
